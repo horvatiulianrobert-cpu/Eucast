@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EUCAST Batch Interpreter & Generare Raport</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
@@ -16,7 +14,7 @@
             .no-print { display: none !important; }
             .print-only { display: block !important; }
             body { background: white !important; color: black !important; }
-            .print-shadow-none { shadow: none !important; border: 1px solid #e2e8f0 !important; }
+            .print-shadow-none { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
         }
     </style>
 </head>
@@ -24,21 +22,34 @@
 
     <!-- Header (No Print) -->
     <header class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white shadow-lg no-print">
-        <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-3">
+        <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row justify-between items-center gap-3">
             <div class="flex items-center space-x-3">
                 <div class="p-2.5 bg-blue-500/20 rounded-xl backdrop-blur-md border border-blue-400/30">
                     <i data-lucide="activity" class="w-7 h-7 text-blue-300"></i>
                 </div>
                 <div>
                     <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
-                        EUCAST Smart Interpreter 
+                        EUCAST Smart Interpreter
                         <span class="text-[10px] bg-blue-500/30 text-blue-200 px-2 py-0.5 rounded-full border border-blue-400/30">v14.0/v16.1 Compliant</span>
                     </h1>
                     <p class="text-xs text-blue-200">Sistem automatizat de evaluare antibiograme & generare rapoarte clinice</p>
                 </div>
             </div>
-            <div class="flex items-center space-x-3">
-                <button onclick="window.print()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow-md transition-all flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button type="button" onclick="openBacteriaModal()" class="px-3.5 py-2 bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold rounded-xl shadow-md transition-all flex items-center gap-1.5">
+                    <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                    + Bacterie nouă
+                </button>
+                <button type="button" onclick="exportCustomBacteria()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold rounded-xl border border-slate-600 transition-all flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    Export JSON
+                </button>
+                <label class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold rounded-xl border border-slate-600 transition-all flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    Import JSON
+                    <input type="file" accept="application/json" onchange="importCustomBacteria(event)" class="hidden">
+                </label>
+                <button type="button" onclick="window.print()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow-md transition-all flex items-center gap-2">
                     <i data-lucide="printer" class="w-4 h-4"></i>
                     Printează Raport (PDF)
                 </button>
@@ -51,22 +62,28 @@
 
         <!-- STEP 1: Patient Data & Organism Selection Panel (No Print) -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 no-print">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 mb-4 gap-2">
                 <div class="flex items-center space-x-2">
                     <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 font-bold flex items-center justify-center text-xs">1</div>
                     <h2 class="text-base font-bold text-slate-900">Date Pacient & Selecție Organism Target</h2>
                 </div>
-                <span class="text-xs text-slate-400 italic">Selectarea organismului încarcă automat panoul de antibiogramă</span>
+                <div class="flex items-center gap-2 text-xs">
+                    <span id="customBacteriaCount" class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200">0 bacterii custom</span>
+                    <button type="button" id="editCustomBtn" onclick="openBacteriaModal(getSelectedOrganism())" class="hidden px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold border border-amber-200">
+                        Editează
+                    </button>
+                    <button type="button" id="deleteCustomBtn" onclick="deleteCustomOrganism(getSelectedOrganism())" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold border border-rose-200">
+                        Șterge
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-                <!-- Patient Name -->
                 <div class="md:col-span-3">
                     <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wider">Nume Pacient / CNP</label>
                     <input type="text" id="patientName" placeholder="ex: Popescu Ion / 1850..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
                 </div>
 
-                <!-- Sample Type -->
                 <div class="md:col-span-3">
                     <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wider">Tip Probă Biologică</label>
                     <select id="sampleType" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
@@ -80,20 +97,16 @@
                     </select>
                 </div>
 
-                <!-- Sample Code/Date -->
                 <div class="md:col-span-2">
                     <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wider">ID Probă / Data</label>
                     <input type="text" id="sampleId" placeholder="ex: #9842 / 12.11" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
                 </div>
 
-                <!-- ORGANISM SELECT -->
                 <div class="md:col-span-4">
                     <label class="block text-xs font-bold text-blue-700 mb-1 uppercase tracking-wider flex items-center gap-1">
                         <i data-lucide="bug" class="w-3.5 h-3.5"></i> Microorganism Izolat *
                     </label>
-                    <select id="organismSelect" onchange="loadOrganismAntibiotics()" class="w-full bg-blue-50/60 border-2 border-blue-400 text-blue-950 font-bold italic rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 transition-all cursor-pointer">
-                        <!-- Populated dynamically -->
-                    </select>
+                    <select id="organismSelect" onchange="onOrganismChange()" class="w-full bg-blue-50/60 border-2 border-blue-400 text-blue-950 font-bold italic rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-600 transition-all cursor-pointer"></select>
                 </div>
             </div>
         </section>
@@ -109,24 +122,24 @@
                     </div>
                 </div>
 
-                <!-- Global Mode Switcher -->
-                <div class="flex items-center space-x-2 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-                    <span class="text-slate-500 font-medium px-2">Mod implicit:</span>
-                    <button type="button" id="globalModeZone" onclick="setGlobalMode('zone')" class="px-3 py-1 rounded-lg font-bold bg-white text-blue-700 shadow-sm transition-all">
-                        Diametru (mm)
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="clearBatchValues()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                        Resetează valori
                     </button>
-                    <button type="button" id="globalModeMic" onclick="setGlobalMode('mic')" class="px-3 py-1 rounded-lg font-bold text-slate-600 hover:text-slate-900 transition-all">
-                        CMI (mg/L)
-                    </button>
+                    <div class="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+                        <span class="text-slate-500 font-medium px-2">Mod implicit:</span>
+                        <button type="button" id="globalModeZone" onclick="setGlobalMode('zone')" class="px-3 py-1 rounded-lg font-bold bg-white text-blue-700 shadow-sm transition-all">
+                            Diametru (mm)
+                        </button>
+                        <button type="button" id="globalModeMic" onclick="setGlobalMode('mic')" class="px-3 py-1 rounded-lg font-bold text-slate-600 hover:text-slate-900 transition-all">
+                            CMI (mg/L)
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <!-- Dynamic Antibiotics Grid / List -->
-            <div id="antibioticBatchContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                <!-- Dynamic cards populated via JS -->
-            </div>
+            <div id="antibioticBatchContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
 
-            <!-- Add Custom Antibiotic Button & Generate Report CTA -->
             <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3">
                 <button type="button" onclick="openAddCustomAntibioticModal()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-xl border border-blue-200 transition-all flex items-center gap-1.5">
                     <i data-lucide="plus" class="w-4 h-4"></i> Adaugă un antibiotic suplimentar în listă
@@ -141,8 +154,6 @@
 
         <!-- STEP 3: FINAL EVALUATION REPORT (Printable) -->
         <section id="finalReportSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6 print-shadow-none">
-            
-            <!-- Report Header -->
             <div class="border-b border-slate-200 pb-5">
                 <div class="flex justify-between items-start">
                     <div class="flex items-center space-x-3">
@@ -151,7 +162,7 @@
                         </div>
                         <div>
                             <h2 class="text-xl font-bold text-slate-900">BULETIN DE INTERPRETARE ANTIBIOGRAMĂ</h2>
-                            <p class="text-xs font-medium text-slate-500">Conform Criteriilor și Breakpoint-urilor EUCAST</p>
+                            <p class="text-xs font-medium text-slate-500">Conform Criteriilor și Breakpoint-urilor EUCAST / Reguli Custom</p>
                         </div>
                     </div>
                     <div class="text-right text-xs text-slate-500">
@@ -160,7 +171,6 @@
                     </div>
                 </div>
 
-                <!-- Patient Metadata Banner -->
                 <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-xs">
                     <div>
                         <span class="text-slate-400 block font-medium">Pacient:</span>
@@ -181,7 +191,6 @@
                 </div>
             </div>
 
-            <!-- Table of Results -->
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
@@ -203,7 +212,6 @@
                 </table>
             </div>
 
-            <!-- Footer / Expert Notes -->
             <div class="pt-4 border-t border-slate-200 text-[11px] text-slate-500 space-y-2">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div class="space-x-3">
@@ -214,15 +222,81 @@
                     <span class="text-[10px] text-slate-400 italic">Sistem dezvoltat conform EUCAST Breakpoint Tables</span>
                 </div>
                 <p class="text-[10px] text-slate-400 leading-normal">
-                    * Notă: Categoria **I** semnifică sensibilitate clinică atunci când expunerea la agentul antibacterian este crescută prin ajustarea regimului de dozare (doză mai mare, frecvență crescută) sau prin acumularea naturală la locul infecției (ex: tract urinar).
+                    * Notă: Categoria <strong>I</strong> semnifică sensibilitate clinică atunci când expunerea la agentul antibacterian este crescută prin ajustarea regimului de dozare. Bacteriile marcate <strong>Custom</strong> sunt stocate local în browser.
                 </p>
             </div>
         </section>
     </main>
 
-    <!-- DATABASE & LOGIC -->
+    <!-- MODAL: Add / Edit Custom Bacteria -->
+    <div id="bacteriaModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                <div>
+                    <h3 id="bacteriaModalTitle" class="text-base font-bold text-slate-900">Adaugă bacterie nouă</h3>
+                    <p class="text-xs text-slate-500">Definește numele bacteriei și breakpoint-urile (0 = N/A / metodă invalidă)</p>
+                </div>
+                <button type="button" onclick="closeBacteriaModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-7">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nume bacterie *</label>
+                        <input type="text" id="customOrgName" placeholder="ex: Haemophilus influenzae / Bacteroides fragilis" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="md:col-span-5">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Copiază antibiotice dintr-o bacterie existentă</label>
+                        <div class="flex gap-2">
+                            <select id="templateOrgSelect" class="flex-grow bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs"></select>
+                            <button type="button" onclick="applyTemplateAntibiotics()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-semibold text-slate-800">
+                                Aplică
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Antibiotice & Breakpoint-uri</h4>
+                    <button type="button" onclick="addModalAntibioticRow()" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200 flex items-center gap-1">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Rând nou
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-100 text-slate-600 uppercase text-[10px]">
+                            <tr>
+                                <th class="p-2.5">Antibiotic</th>
+                                <th class="p-2.5 w-20">Disc S≥</th>
+                                <th class="p-2.5 w-20">Disc R&lt;</th>
+                                <th class="p-2.5 w-20">CMI S≤</th>
+                                <th class="p-2.5 w-20">CMI R&gt;</th>
+                                <th class="p-2.5">Comentariu / Regulă</th>
+                                <th class="p-2.5 w-12"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalAntibioticsBody" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+                <button type="button" onclick="closeBacteriaModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-white">
+                    Anulează
+                </button>
+                <button type="button" onclick="saveCustomBacteria()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+                    Salvează bacteria
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        // EXTENDED EUCAST DATABASE WITH ACCURATE BREAKPOINTS & COMMENTS
+        const CUSTOM_STORAGE_KEY = 'eucast_custom_bacteria_v1';
+
         const eucastDatabase = {
             "Escherichia coli": [
                 { name: "Ampicilină", zone: { S: 14, R: 14 }, mic: { S: 8, R: 8 }, comment: "Inactivă pe tulpini producătoare de β-lactamaze. Raportați R dacă este ESBL." },
@@ -328,115 +402,182 @@
                 { name: "Carbapeneme / Beta-lactame", zone: { S: 0, R: 0 }, mic: { S: 0, R: 0 }, comment: "REZISTENT NATURAL la Carbapeneme (producție de metallo-beta-lactamază L1)." }
             ],
             "Staphylococcus aureus": [
-                { name: "Cefoxitin (Screening MRSA)", zone: { S: 22, R: 22 }, mic: { S: 4, R: 4 }, comment: "SURROGAT MRSA: Zona ≥22mm indica MSSA (Sensibil la Oxacilină, Augmentin, Carbapeneme)." },
-                { name: "Penicilină G", zone: { S: 26, R: 26 }, mic: { S: 0.12, R: 0.12 }, comment: "Verificați dacă marginea zonei este netedă/abruptă (cliff zone = penicillinase +)." },
-                { name: "Eritromicină", zone: { S: 23, R: 18 }, mic: { S: 1, R: 2 }, comment: "Dacă este Rezistent, efectuați D-Test pentru rezistență inductibilă la Clindamicină." },
+                { name: "Cefoxitin (Screening MRSA)", zone: { S: 22, R: 22 }, mic: { S: 4, R: 4 }, comment: "SURROGAT MRSA: Zona ≥22mm indica MSSA." },
+                { name: "Penicilină G", zone: { S: 26, R: 26 }, mic: { S: 0.12, R: 0.12 }, comment: "Verificați marginea zonei (cliff zone = penicillinase +)." },
+                { name: "Eritromicină", zone: { S: 23, R: 18 }, mic: { S: 1, R: 2 }, comment: "Efectuați D-Test pentru rezistență inductibilă la Clindamicină." },
                 { name: "Clindamicină", zone: { S: 22, R: 19 }, mic: { S: 0.25, R: 0.5 }, comment: "Urmăriți fenomenul de aplatizare a zonei (D-Test pozitiv)." },
                 { name: "Ciprofloxacin", zone: { S: 20, R: 20 }, mic: { S: 1, R: 1 }, comment: "Nu se folosește ca monoterapie în infecții severe." },
                 { name: "Gentamicină", zone: { S: 18, R: 18 }, mic: { S: 1, R: 1 }, comment: "Aminoglicozid." },
-                { name: "Vancomicină", zone: { S: 0, R: 0 }, mic: { S: 2, R: 2 }, comment: "CRITICAL: Difuzia pe disc ESTE INVALIDĂ pentru Vancomicină la Stafilococ. Determinați doar CMI!" },
+                { name: "Vancomicină", zone: { S: 0, R: 0 }, mic: { S: 2, R: 2 }, comment: "CRITICAL: Difuzia pe disc ESTE INVALIDĂ pentru Vancomicină la Stafilococ." },
                 { name: "Teicoplanină", zone: { S: 0, R: 0 }, mic: { S: 2, R: 2 }, comment: "Determinați CMI conform ghidului EUCAST." },
                 { name: "Linezolid", zone: { S: 21, R: 21 }, mic: { S: 4, R: 4 }, comment: "Activ pe tulpini MRSA." },
-                { name: "Rifampicină", zone: { S: 26, R: 22 }, mic: { S: 0.06, R: 0.5 }, comment: "Utilizat exclusiv în combinații (ex: infecții de proteză)." },
-                { name: "Cotrimoxazol (SXT)", zone: { S: 17, R: 14 }, mic: { S: 2, R: 4 }, comment: "Opțiune orală excelentă pentru MRSA." }
+                { name: "Rifampicină", zone: { S: 26, R: 22 }, mic: { S: 0.06, R: 0.5 }, comment: "Utilizat exclusiv în combinații." },
+                { name: "Cotrimoxazol (SXT)", zone: { S: 17, R: 14 }, mic: { S: 2, R: 4 }, comment: "Opțiune orală pentru MRSA." }
             ],
             "Staphylococcus epidermidis / Lugdunensis": [
-                { name: "Cefoxitin (Screening MRSE)", zone: { S: 25, R: 25 }, mic: { S: 4, R: 4 }, comment: "Breakpoints de screening specifice Stafilococilor Coagulazo-Negativi (CoNS)." },
+                { name: "Cefoxitin (Screening MRSE)", zone: { S: 25, R: 25 }, mic: { S: 4, R: 4 }, comment: "Breakpoints de screening CoNS." },
                 { name: "Eritromicină", zone: { S: 23, R: 18 }, mic: { S: 1, R: 2 }, comment: "Macrolid." },
                 { name: "Clindamicină", zone: { S: 22, R: 19 }, mic: { S: 0.25, R: 0.5 }, comment: "Lincosamidă." },
                 { name: "Vancomicină", zone: { S: 0, R: 0 }, mic: { S: 4, R: 4 }, comment: "Difuzia pe disc invalidă; determinați doar CMI." },
                 { name: "Linezolid", zone: { S: 21, R: 21 }, mic: { S: 4, R: 4 }, comment: "Oxazolidinonă." }
             ],
             "Enterococcus faecalis": [
-                { name: "Ampicilină", zone: { S: 10, R: 10 }, mic: { S: 4, R: 8 }, comment: "Inerent REZISTENT la Cefalosporine, Clindamicină, Cotrimoxazol!" },
-                { name: "Vancomicină", zone: { S: 12, R: 12 }, mic: { S: 4, R: 4 }, comment: "Zona < 12mm indică suspiciune de VRE (fenotip vanA/vanB)." },
-                { name: "Teicoplanină", zone: { S: 16, R: 16 }, mic: { S: 2, R: 2 }, comment: "Diferențiere fenotip vanA (R la teicoplanină) vs vanB." },
-                { name: "Gentamicină (High-Level HLAR)", zone: { S: 8, R: 8 }, mic: { S: 128, R: 128 }, comment: "Test de sinergie cu bactericide pe perete celular." },
+                { name: "Ampicilină", zone: { S: 10, R: 10 }, mic: { S: 4, R: 8 }, comment: "Inerent REZISTENT la Cefalosporine, Clindamicină, Cotrimoxazol." },
+                { name: "Vancomicină", zone: { S: 12, R: 12 }, mic: { S: 4, R: 4 }, comment: "Zona < 12mm indică suspiciune de VRE." },
+                { name: "Teicoplanină", zone: { S: 16, R: 16 }, mic: { S: 2, R: 2 }, comment: "Diferențiere fenotip vanA vs vanB." },
+                { name: "Gentamicină (High-Level HLAR)", zone: { S: 8, R: 8 }, mic: { S: 128, R: 128 }, comment: "Test de sinergie." },
                 { name: "Linezolid", zone: { S: 20, R: 20 }, mic: { S: 4, R: 4 }, comment: "Activ pe tulpini VRE." },
                 { name: "Nitrofurantoină (doar UTI)", zone: { S: 15, R: 15 }, mic: { S: 64, R: 64 }, comment: "Aprobat pentru cistite necomplicate." }
             ],
             "Enterococcus faecium": [
-                { name: "Ampicilină", zone: { S: 8, R: 8 }, mic: { S: 4, R: 4 }, comment: "Majoritatea tulpinilor de E. faecium sunt rezistente la Ampicilină." },
+                { name: "Ampicilină", zone: { S: 8, R: 8 }, mic: { S: 4, R: 4 }, comment: "Majoritatea tulpinilor sunt rezistente la Ampicilină." },
                 { name: "Vancomicină", zone: { S: 12, R: 12 }, mic: { S: 4, R: 4 }, comment: "Evaluare VRE." },
                 { name: "Teicoplanină", zone: { S: 16, R: 16 }, mic: { S: 2, R: 2 }, comment: "Glicopeptid." },
                 { name: "Linezolid", zone: { S: 20, R: 20 }, mic: { S: 4, R: 4 }, comment: "Agent de rezervă pentru VRE." }
             ],
             "Streptococcus pneumoniae": [
-                { name: "Oxacilină 1µg (Screening Penicilină)", zone: { S: 20, R: 20 }, mic: { S: 0.06, R: 0.06 }, comment: "Zone ≥20mm confirmă sensibilitatea la Penicilină și Amoxicilină." },
+                { name: "Oxacilină 1µg (Screening Penicilină)", zone: { S: 20, R: 20 }, mic: { S: 0.06, R: 0.06 }, comment: "Zone ≥20mm confirmă sensibilitatea la Penicilină." },
                 { name: "Penicilină G (Meningită)", zone: { S: 0, R: 0 }, mic: { S: 0.06, R: 0.06 }, comment: "În meningită, CMI > 0.06 mg/L se raportează Rezistent." },
                 { name: "Penicilină G (Non-Meningită)", zone: { S: 0, R: 0 }, mic: { S: 0.5, R: 2 }, comment: "În infecții respiratorii, CMI ≤ 0.5 mg/L este Sensibil." },
                 { name: "Ceftriaxon", zone: { S: 26, R: 23 }, mic: { S: 0.5, R: 2 }, comment: "Cefalosporină gen. 3." },
-                { name: "Eritromicină", zone: { S: 22, R: 19 }, mic: { S: 0.25, R: 0.5 }, comment: "Predice rezistența la Azitromicină și Claritromicină." },
+                { name: "Eritromicină", zone: { S: 22, R: 19 }, mic: { S: 0.25, R: 0.5 }, comment: "Predice rezistența la Azitromicină/Claritromicină." },
                 { name: "Levofloxacin", zone: { S: 19, R: 16 }, mic: { S: 2, R: 2 }, comment: "Fluoroquinolonă respiratorie." },
                 { name: "Vancomicină", zone: { S: 12, R: 12 }, mic: { S: 2, R: 2 }, comment: "Glicopeptid." }
             ],
             "Streptococcus pyogenes (Grup A)": [
-                { name: "Penicilină V / G", zone: { S: 18, R: 18 }, mic: { S: 0.25, R: 0.25 }, comment: "Sensibil universal! Nu s-a documentat rezistență clinică la Penicilină." },
+                { name: "Penicilină V / G", zone: { S: 18, R: 18 }, mic: { S: 0.25, R: 0.25 }, comment: "Sensibil universal." },
                 { name: "Eritromicină", zone: { S: 21, R: 18 }, mic: { S: 0.25, R: 0.5 }, comment: "Macrolid." },
-                { name: "Clindamicină", zone: { S: 19, R: 19 }, mic: { S: 0.5, R: 0.5 }, comment: "Lincosamidă (inclusiv efect anti-toxinic în fasciită necrozantă)." }
+                { name: "Clindamicină", zone: { S: 19, R: 19 }, mic: { S: 0.5, R: 0.5 }, comment: "Lincosamidă." }
             ],
             "Streptococcus agalactiae (Grup B)": [
                 { name: "Penicilină G", zone: { S: 18, R: 18 }, mic: { S: 0.25, R: 0.25 }, comment: "Sensibil universal la peniciline." },
-                { name: "Eritromicină", zone: { S: 21, R: 18 }, mic: { S: 0.25, R: 0.5 }, comment: "Testare recomandată la paciente alergice la penicilină." },
-                { name: "Clindamicină", zone: { S: 19, R: 19 }, mic: { S: 0.5, R: 0.5 }, comment: "Testare D-test dacă eritromicina este rezistentă." },
-                { name: "Vancomicină", zone: { S: 12, R: 12 }, mic: { S: 2, R: 2 }, comment: "Alternativă în caz de anafilaxie la beta-lactame." }
+                { name: "Eritromicină", zone: { S: 21, R: 18 }, mic: { S: 0.25, R: 0.5 }, comment: "Testare recomandată la alergii la penicilină." },
+                { name: "Clindamicină", zone: { S: 19, R: 19 }, mic: { S: 0.5, R: 0.5 }, comment: "Testare D-test dacă eritromicina este R." },
+                { name: "Vancomicină", zone: { S: 12, R: 12 }, mic: { S: 2, R: 2 }, comment: "Alternativă la beta-lactame." }
             ]
         };
 
-        // State Global
-        let globalMode = 'zone'; // 'zone' sau 'mic'
+        let customBacteria = {};
+        let globalMode = 'zone';
         let currentAntibioticsList = [];
+        let editingOriginalName = null;
 
-        // DOM Loaded Init
         window.addEventListener('DOMContentLoaded', () => {
+            loadCustomBacteriaFromStorage();
             initOrganismSelect();
             setCurrentDate();
             lucide.createIcons();
         });
 
+        function loadCustomBacteriaFromStorage() {
+            try {
+                const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                customBacteria = (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch {
+                customBacteria = {};
+            }
+        }
+
+        function saveCustomBacteriaToStorage() {
+            localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customBacteria));
+        }
+
+        function getAllBacteriaMap() {
+            return { ...eucastDatabase, ...customBacteria };
+        }
+
+        function isCustomOrganism(name) {
+            return Object.prototype.hasOwnProperty.call(customBacteria, name) &&
+                   !Object.prototype.hasOwnProperty.call(eucastDatabase, name);
+        }
+
+        function getSelectedOrganism() {
+            return document.getElementById('organismSelect').value;
+        }
+
         function setCurrentDate() {
             const now = new Date();
             document.getElementById('reportDate').textContent = `Data: ${now.toLocaleDateString('ro-RO')}`;
-            document.getElementById('reportTime').textContent = `Ora: ${now.toLocaleTimeString('ro-RO', {hour: '2-digit', minute:'2-digit'})}`;
+            document.getElementById('reportTime').textContent = `Ora: ${now.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}`;
         }
 
-        function initOrganismSelect() {
+        function initOrganismSelect(preferredSelection = null) {
             const select = document.getElementById('organismSelect');
+            const prev = preferredSelection || select.value;
+            const allMap = getAllBacteriaMap();
+            const customKeys = Object.keys(customBacteria);
+
             select.innerHTML = '';
+
+            const defaultGroup = document.createElement('optgroup');
+            defaultGroup.label = 'EUCAST (Implicit)';
             Object.keys(eucastDatabase).forEach(org => {
                 const opt = document.createElement('option');
                 opt.value = org;
                 opt.textContent = org;
-                select.appendChild(opt);
+                defaultGroup.appendChild(opt);
             });
+            select.appendChild(defaultGroup);
+
+            if (customKeys.length > 0) {
+                const customGroup = document.createElement('optgroup');
+                customGroup.label = 'Bacterii adăugate manual (Custom)';
+                customKeys.forEach(org => {
+                    const opt = document.createElement('option');
+                    opt.value = org;
+                    opt.textContent = `${org} [Custom]`;
+                    customGroup.appendChild(opt);
+                });
+                select.appendChild(customGroup);
+            }
+
+            document.getElementById('customBacteriaCount').textContent =
+                `${customKeys.length} ${customKeys.length === 1 ? 'bacterie custom' : 'bacterii custom'}`;
+
+            if (prev && allMap[prev]) {
+                select.value = prev;
+            }
+            onOrganismChange();
+        }
+
+        function onOrganismChange() {
+            const org = getSelectedOrganism();
+            const isCustom = isCustomOrganism(org);
+            document.getElementById('editCustomBtn').classList.toggle('hidden', !isCustom);
+            document.getElementById('deleteCustomBtn').classList.toggle('hidden', !isCustom);
             loadOrganismAntibiotics();
         }
 
         function setGlobalMode(mode) {
             globalMode = mode;
-            document.getElementById('globalModeZone').className = mode === 'zone' 
+            document.getElementById('globalModeZone').className = mode === 'zone'
                 ? "px-3 py-1 rounded-lg font-bold bg-white text-blue-700 shadow-sm transition-all"
                 : "px-3 py-1 rounded-lg font-bold text-slate-600 hover:text-slate-900 transition-all";
-            
-            document.getElementById('globalModeMic').className = mode === 'mic' 
+            document.getElementById('globalModeMic').className = mode === 'mic'
                 ? "px-3 py-1 rounded-lg font-bold bg-white text-blue-700 shadow-sm transition-all"
                 : "px-3 py-1 rounded-lg font-bold text-slate-600 hover:text-slate-900 transition-all";
 
-            currentAntibioticsList.forEach(item => item.mode = mode);
+            currentAntibioticsList.forEach(item => { item.mode = mode; });
             renderBatchForm();
         }
 
         function loadOrganismAntibiotics() {
-            const org = document.getElementById('organismSelect').value;
-            const atbs = eucastDatabase[org] || [];
-            
+            const org = getSelectedOrganism();
+            const atbs = getAllBacteriaMap()[org] || [];
             currentAntibioticsList = atbs.map((atb, idx) => ({
-                id: idx,
+                id: `${org}-${idx}`,
                 ...atb,
+                zone: { ...(atb.zone || { S: 0, R: 0 }) },
+                mic: { ...(atb.mic || { S: 0, R: 0 }) },
                 mode: globalMode,
                 value: ''
             }));
+            renderBatchForm();
+        }
 
+        function clearBatchValues() {
+            currentAntibioticsList.forEach(item => { item.value = ''; });
             renderBatchForm();
         }
 
@@ -446,10 +587,9 @@
 
             currentAntibioticsList.forEach((atb, index) => {
                 const evalRes = evaluateAntibiotic(atb);
-
                 const card = document.createElement('div');
                 card.className = "p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-blue-200 transition-all space-y-2";
-                
+
                 let badgeClass = "bg-slate-200 text-slate-600";
                 if (evalRes.code === 'S') badgeClass = "bg-emerald-500 text-white font-bold";
                 else if (evalRes.code === 'I') badgeClass = "bg-amber-500 text-white font-bold";
@@ -457,31 +597,28 @@
                 else if (evalRes.code === 'INVALID') badgeClass = "bg-purple-600 text-white font-bold";
 
                 card.innerHTML = `
-                    <div class="flex justify-between items-start">
-                        <span class="font-bold text-xs text-slate-800">${atb.name}</span>
-                        <span id="badge-${index}" class="px-2 py-0.5 rounded text-[10px] uppercase tracking-wider ${badgeClass}">
+                    <div class="flex justify-between items-start gap-2">
+                        <span class="font-bold text-xs text-slate-800">${escapeHtml(atb.name)}</span>
+                        <span id="badge-${index}" class="px-2 py-0.5 rounded text-[10px] uppercase tracking-wider shrink-0 ${badgeClass}">
                             ${evalRes.code || 'NO VAL'}
                         </span>
                     </div>
-
                     <div class="flex items-center space-x-2">
                         <div class="relative flex-grow">
-                            <input type="number" step="any" min="0" 
-                                value="${atb.value}" 
+                            <input type="number" step="any" min="0"
+                                value="${atb.value}"
                                 placeholder="${atb.mode === 'zone' ? 'mm' : 'mg/L'}"
                                 oninput="onAntibioticInput(${index}, this.value)"
                                 class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                             <span class="absolute right-2 top-1.5 text-[10px] text-slate-400 font-sans font-bold">${atb.mode === 'zone' ? 'mm' : 'mg/L'}</span>
                         </div>
-
                         <button type="button" onclick="toggleLocalMode(${index})" class="px-2 py-1 text-[10px] bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-md transition-all">
                             ${atb.mode === 'zone' ? 'Switch CMI' : 'Switch Disc'}
                         </button>
                     </div>
-
                     <div class="text-[10px] text-slate-400 flex justify-between">
-                        <span>Disc: ${atb.zone.S === 0 ? 'N/A' : `S≥${atb.zone.S} R<${atb.zone.R}`}</span>
-                        <span>CMI: ${atb.mic.S === 0 ? 'N/A' : `S≤${atb.mic.S} R>${atb.mic.R}`}</span>
+                        <span>Disc: ${atb.zone.S === 0 && atb.zone.R === 0 ? 'N/A' : `S≥${atb.zone.S} R<${atb.zone.R}`}</span>
+                        <span>CMI: ${atb.mic.S === 0 && atb.mic.R === 0 ? 'N/A' : `S≤${atb.mic.S} R>${atb.mic.R}`}</span>
                     </div>
                 `;
                 container.appendChild(card);
@@ -496,84 +633,249 @@
         function onAntibioticInput(index, val) {
             currentAntibioticsList[index].value = val;
             const evalRes = evaluateAntibiotic(currentAntibioticsList[index]);
-            
             const badge = document.getElementById(`badge-${index}`);
-            if (badge) {
-                badge.textContent = evalRes.code || 'NO VAL';
-                badge.className = "px-2 py-0.5 rounded text-[10px] uppercase tracking-wider ";
-                if (evalRes.code === 'S') badge.className += "bg-emerald-500 text-white font-bold";
-                else if (evalRes.code === 'I') badge.className += "bg-amber-500 text-white font-bold";
-                else if (evalRes.code === 'R') badge.className += "bg-rose-600 text-white font-bold";
-                else if (evalRes.code === 'INVALID') badge.className += "bg-purple-600 text-white font-bold";
-                else badge.className += "bg-slate-200 text-slate-600";
-            }
+            if (!badge) return;
+            badge.textContent = evalRes.code || 'NO VAL';
+            badge.className = "px-2 py-0.5 rounded text-[10px] uppercase tracking-wider shrink-0 ";
+            if (evalRes.code === 'S') badge.className += "bg-emerald-500 text-white font-bold";
+            else if (evalRes.code === 'I') badge.className += "bg-amber-500 text-white font-bold";
+            else if (evalRes.code === 'R') badge.className += "bg-rose-600 text-white font-bold";
+            else if (evalRes.code === 'INVALID') badge.className += "bg-purple-600 text-white font-bold";
+            else badge.className += "bg-slate-200 text-slate-600";
         }
 
         function evaluateAntibiotic(atb) {
             const val = parseFloat(atb.value);
             if (isNaN(val) || val < 0 || atb.value === '') {
-                return { code: '', category: 'Necompletat', comment: atb.comment };
+                return { code: '', category: 'Necompletat', comment: atb.comment || '' };
             }
-
             if (atb.mode === 'zone') {
                 if (atb.zone.S === 0 && atb.zone.R === 0) {
                     return {
                         code: 'INVALID',
-                        category: 'Metodă Invalida / Inerent R',
-                        comment: atb.comment || 'EUCAST: Difuzia pe disc NU este validă. Determinați CMI sau microorganismul este inerent rezistent.'
+                        category: 'Metodă Invalidă / Inerent R',
+                        comment: atb.comment || 'EUCAST: Difuzia pe disc NU este validă.'
                     };
                 }
-                if (val >= atb.zone.S) return { code: 'S', category: 'Sensibil', comment: atb.comment };
-                if (val < atb.zone.R) return { code: 'R', category: 'Rezistent', comment: atb.comment };
-                return { code: 'I', category: 'Sensibil expunere crescută', comment: atb.comment };
-            } else { // CMI Mode
-                if (atb.mic.S === 0 && atb.mic.R === 0) {
-                    return {
-                        code: 'R',
-                        category: 'Rezistent Natural',
-                        comment: atb.comment
-                    };
-                }
-                if (val <= atb.mic.S) return { code: 'S', category: 'Sensibil', comment: atb.comment };
-                if (val > atb.mic.R) return { code: 'R', category: 'Rezistent', comment: atb.comment };
-                return { code: 'I', category: 'Sensibil expunere crescută', comment: atb.comment };
+                if (val >= atb.zone.S) return { code: 'S', category: 'Sensibil', comment: atb.comment || '' };
+                if (val < atb.zone.R) return { code: 'R', category: 'Rezistent', comment: atb.comment || '' };
+                return { code: 'I', category: 'Sensibil expunere crescută', comment: atb.comment || '' };
             }
+            if (atb.mic.S === 0 && atb.mic.R === 0) {
+                return { code: 'R', category: 'Rezistent Natural', comment: atb.comment || '' };
+            }
+            if (val <= atb.mic.S) return { code: 'S', category: 'Sensibil', comment: atb.comment || '' };
+            if (val > atb.mic.R) return { code: 'R', category: 'Rezistent', comment: atb.comment || '' };
+            return { code: 'I', category: 'Sensibil expunere crescută', comment: atb.comment || '' };
         }
 
         function openAddCustomAntibioticModal() {
             const name = prompt("Introduceți numele noului antibiotic de adăugat:");
-            if (!name) return;
-            
-            const sZone = parseFloat(prompt("Break-point Sensibil ZONĂ (mm) [ex: 20] (Introduceți 0 dacă nu e aplicabil):", "20")) || 0;
-            const rZone = parseFloat(prompt("Break-point Rezistent ZONĂ (mm) [ex: 17] (Introduceți 0 dacă nu e aplicabil):", "17")) || 0;
-            const sMic = parseFloat(prompt("Break-point Sensibil CMI (mg/L) [ex: 1]:", "1")) || 1;
-            const rMic = parseFloat(prompt("Break-point Rezistent CMI (mg/L) [ex: 4]:", "4")) || 4;
-            const comment = prompt("Comentariu clinic sau regulă de expert (opțional):", "Adăugat manual") || "";
+            if (!name || !name.trim()) return;
+
+            const sZone = parseFloat(prompt("Break-point Sensibil ZONĂ (mm) [0 dacă N/A]:", "20")) || 0;
+            const rZone = parseFloat(prompt("Break-point Rezistent ZONĂ (mm) [0 dacă N/A]:", "17")) || 0;
+            const sMic = parseFloat(prompt("Break-point Sensibil CMI (mg/L):", "1")) || 0;
+            const rMic = parseFloat(prompt("Break-point Rezistent CMI (mg/L):", "4")) || 0;
+            const comment = prompt("Comentariu clinic (opțional):", "Adăugat manual") || "";
 
             currentAntibioticsList.push({
                 id: Date.now(),
-                name: name,
+                name: name.trim(),
                 zone: { S: sZone, R: rZone },
                 mic: { S: sMic, R: rMic },
-                comment: comment,
+                comment,
                 mode: globalMode,
                 value: ''
             });
-
             renderBatchForm();
         }
 
+        /* ================= CUSTOM BACTERIA MODAL & CRUD ================= */
+        function openBacteriaModal(existingCustomName = null) {
+            editingOriginalName = existingCustomName && isCustomOrganism(existingCustomName) ? existingCustomName : null;
+            const modal = document.getElementById('bacteriaModal');
+            const title = document.getElementById('bacteriaModalTitle');
+            const nameInput = document.getElementById('customOrgName');
+            const tplSelect = document.getElementById('templateOrgSelect');
+            const tbody = document.getElementById('modalAntibioticsBody');
+
+            tplSelect.innerHTML = '';
+            Object.keys(getAllBacteriaMap()).forEach(org => {
+                const opt = document.createElement('option');
+                opt.value = org;
+                opt.textContent = org;
+                tplSelect.appendChild(opt);
+            });
+
+            tbody.innerHTML = '';
+            if (editingOriginalName) {
+                title.textContent = `Editează bacteria: ${editingOriginalName}`;
+                nameInput.value = editingOriginalName;
+                (customBacteria[editingOriginalName] || []).forEach(atb => addModalAntibioticRow(atb));
+            } else {
+                title.textContent = 'Adaugă bacterie nouă';
+                nameInput.value = '';
+                addModalAntibioticRow({ name: 'Meropenem', zone: { S: 22, R: 16 }, mic: { S: 2, R: 8 }, comment: '' });
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeBacteriaModal() {
+            editingOriginalName = null;
+            document.getElementById('bacteriaModal').classList.add('hidden');
+        }
+
+        function addModalAntibioticRow(data = {}) {
+            const tbody = document.getElementById('modalAntibioticsBody');
+            const tr = document.createElement('tr');
+            const z = data.zone || { S: 0, R: 0 };
+            const m = data.mic || { S: 0, R: 0 };
+
+            tr.innerHTML = `
+                <td class="p-2"><input type="text" value="${escapeAttr(data.name || '')}" placeholder="ex: Cefotaxim" class="atb-name w-full border border-slate-300 rounded-lg px-2 py-1"></td>
+                <td class="p-2"><input type="number" step="any" min="0" value="${z.S}" class="atb-zs w-full border border-slate-300 rounded-lg px-2 py-1 font-mono"></td>
+                <td class="p-2"><input type="number" step="any" min="0" value="${z.R}" class="atb-zr w-full border border-slate-300 rounded-lg px-2 py-1 font-mono"></td>
+                <td class="p-2"><input type="number" step="any" min="0" value="${m.S}" class="atb-ms w-full border border-slate-300 rounded-lg px-2 py-1 font-mono"></td>
+                <td class="p-2"><input type="number" step="any" min="0" value="${m.R}" class="atb-mr w-full border border-slate-300 rounded-lg px-2 py-1 font-mono"></td>
+                <td class="p-2"><input type="text" value="${escapeAttr(data.comment || '')}" placeholder="Regulă / notă" class="atb-comment w-full border border-slate-300 rounded-lg px-2 py-1"></td>
+                <td class="p-2 text-center">
+                    <button type="button" onclick="this.closest('tr').remove()" class="text-rose-600 hover:bg-rose-50 p-1 rounded">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            lucide.createIcons();
+        }
+
+        function applyTemplateAntibiotics() {
+            const tplName = document.getElementById('templateOrgSelect').value;
+            const list = getAllBacteriaMap()[tplName] || [];
+            const tbody = document.getElementById('modalAntibioticsBody');
+            tbody.innerHTML = '';
+            list.forEach(atb => addModalAntibioticRow(atb));
+        }
+
+        function saveCustomBacteria() {
+            const name = document.getElementById('customOrgName').value.trim();
+            if (!name) {
+                alert('Introduceți numele bacteriei.');
+                return;
+            }
+
+            const existsInDefault = Object.keys(eucastDatabase).some(k => k.toLowerCase() === name.toLowerCase());
+            if (existsInDefault) {
+                alert('Numele coincide cu o bacterie implicită EUCAST. Alegeți un nume distinct.');
+                return;
+            }
+
+            const duplicateCustom = Object.keys(customBacteria).some(
+                k => k.toLowerCase() === name.toLowerCase() && k !== editingOriginalName
+            );
+            if (duplicateCustom) {
+                alert('Există deja o bacterie custom cu acest nume.');
+                return;
+            }
+
+            const rows = [...document.querySelectorAll('#modalAntibioticsBody tr')];
+            const antibiotics = rows.map(tr => ({
+                name: tr.querySelector('.atb-name').value.trim(),
+                zone: {
+                    S: parseFloat(tr.querySelector('.atb-zs').value) || 0,
+                    R: parseFloat(tr.querySelector('.atb-zr').value) || 0
+                },
+                mic: {
+                    S: parseFloat(tr.querySelector('.atb-ms').value) || 0,
+                    R: parseFloat(tr.querySelector('.atb-mr').value) || 0
+                },
+                comment: tr.querySelector('.atb-comment').value.trim()
+            })).filter(a => a.name);
+
+            if (antibiotics.length === 0) {
+                alert('Adăugați cel puțin un antibiotic valid.');
+                return;
+            }
+
+            if (editingOriginalName && editingOriginalName !== name) {
+                delete customBacteria[editingOriginalName];
+            }
+            customBacteria[name] = antibiotics;
+            saveCustomBacteriaToStorage();
+            closeBacteriaModal();
+            initOrganismSelect(name);
+        }
+
+        function deleteCustomOrganism(name) {
+            if (!isCustomOrganism(name)) return;
+            if (!confirm(`Ștergeți bacteria personalizată "${name}"?`)) return;
+            delete customBacteria[name];
+            saveCustomBacteriaToStorage();
+            initOrganismSelect(Object.keys(eucastDatabase)[0]);
+        }
+
+        function exportCustomBacteria() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                bacteria: customBacteria
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'eucast-custom-bacteria.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importCustomBacteria(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || '{}'));
+                    const incoming = parsed.bacteria && typeof parsed.bacteria === 'object' ? parsed.bacteria : parsed;
+                    let importedCount = 0;
+
+                    Object.entries(incoming).forEach(([org, list]) => {
+                        const cleanName = String(org || '').trim();
+                        if (!cleanName || !Array.isArray(list)) return;
+                        if (Object.prototype.hasOwnProperty.call(eucastDatabase, cleanName)) return;
+                        customBacteria[cleanName] = list.map(a => ({
+                            name: String(a.name || '').trim(),
+                            zone: { S: Number(a.zone?.S) || 0, R: Number(a.zone?.R) || 0 },
+                            mic: { S: Number(a.mic?.S) || 0, R: Number(a.mic?.R) || 0 },
+                            comment: String(a.comment || '').trim()
+                        })).filter(a => a.name);
+                        importedCount++;
+                    });
+
+                    saveCustomBacteriaToStorage();
+                    initOrganismSelect();
+                    alert(`Import finalizat: ${importedCount} bacterii adăugate/actualizate.`);
+                } catch {
+                    alert('Fișier JSON invalid.');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /* ================= REPORT GENERATION ================= */
         function generateFinalReport() {
             document.getElementById('repPatientName').textContent = document.getElementById('patientName').value.trim() || 'Necompletat';
             document.getElementById('repSampleType').textContent = document.getElementById('sampleType').value;
             document.getElementById('repSampleId').textContent = document.getElementById('sampleId').value.trim() || '--';
-            document.getElementById('repOrganism').textContent = document.getElementById('organismSelect').value;
+            document.getElementById('repOrganism').textContent = getSelectedOrganism();
 
             const tbody = document.getElementById('reportTableBody');
             tbody.innerHTML = '';
 
             const populated = currentAntibioticsList.filter(a => a.value !== '' && !isNaN(parseFloat(a.value)));
-
             if (populated.length === 0) {
                 tbody.innerHTML = `
                     <tr>
@@ -590,33 +892,42 @@
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-50 transition-colors";
 
-                let badgeColor = "";
+                let badgeColor = "bg-purple-100 text-purple-800 border-purple-300";
                 if (res.code === 'S') badgeColor = "bg-emerald-100 text-emerald-800 border-emerald-300";
                 else if (res.code === 'I') badgeColor = "bg-amber-100 text-amber-800 border-amber-300";
                 else if (res.code === 'R') badgeColor = "bg-rose-100 text-rose-800 border-rose-300";
-                else badgeColor = "bg-purple-100 text-purple-800 border-purple-300";
 
-                const bpString = item.mode === 'zone' 
-                    ? (item.zone.S === 0 ? "Disc invalid (Doar CMI)" : `S ≥ ${item.zone.S} mm | R < ${item.zone.R} mm`)
-                    : (item.mic.S === 0 ? "Inerent Rezistent" : `S ≤ ${item.mic.S} mg/L | R > ${item.mic.R} mg/L`);
+                const bpString = item.mode === 'zone'
+                    ? (item.zone.S === 0 && item.zone.R === 0 ? "Disc invalid (Doar CMI)" : `S ≥ ${item.zone.S} mm | R < ${item.zone.R} mm`)
+                    : (item.mic.S === 0 && item.mic.R === 0 ? "Inerent Rezistent" : `S ≤ ${item.mic.S} mg/L | R > ${item.mic.R} mg/L`);
 
                 tr.innerHTML = `
-                    <td class="py-3 px-3 font-bold text-slate-800">${item.name}</td>
+                    <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(item.name)}</td>
                     <td class="py-3 px-3 text-center font-mono font-bold text-slate-900">
-                        ${item.value} <span class="text-[10px] font-sans text-slate-500 font-normal">${item.mode === 'zone' ? 'mm' : 'mg/L'}</span>
+                        ${escapeHtml(String(item.value))} <span class="text-[10px] font-sans text-slate-500 font-normal">${item.mode === 'zone' ? 'mm' : 'mg/L'}</span>
                     </td>
                     <td class="py-3 px-3 text-center">
                         <span class="inline-block px-3 py-1 font-bold rounded-lg border text-xs ${badgeColor}">
-                            ${res.code} - ${res.category}
+                            ${res.code} - ${escapeHtml(res.category)}
                         </span>
                     </td>
                     <td class="py-3 px-3 text-center text-[11px] text-slate-500 font-mono">${bpString}</td>
-                    <td class="py-3 px-3 text-[11px] text-slate-600 leading-relaxed max-w-xs">${res.comment}</td>
+                    <td class="py-3 px-3 text-[11px] text-slate-600 leading-relaxed max-w-xs">${escapeHtml(res.comment)}</td>
                 `;
                 tbody.appendChild(tr);
             });
 
             document.getElementById('finalReportSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function escapeAttr(str) {
+            return escapeHtml(str).replace(/`/g, '&#96;');
         }
     </script>
 </body>
